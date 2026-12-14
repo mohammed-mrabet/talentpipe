@@ -1,0 +1,12 @@
+framework:
+    rate_limiter:
+        # Applications per client IP: stops floods of fake applications and CVs.
+        application_per_ip:
+            policy: sliding_window
+            limit: 10
+            interval: '1 hour'
+        # Applications per e-mail address, whatever the IP.
+        application_per_email:
+            policy: fixed_window
+            limit: 3
+            interval: '1 day'

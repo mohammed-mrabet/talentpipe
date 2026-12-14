@@ -1,0 +1,19 @@
+framework:
+    workflows:
+        application:
+            type: state_machine
+            audit_trail:
+                enabled: '%kernel.debug%'
+            marking_store:
+                type: method
+                property: stage
+            supports:
+                - App\Entity\Application
+            initial_marking: applied
+            places: [applied, screening, interview, offer, hired, rejected]
+            transitions:
+                screen:     { from: applied,   to: screening }
+                invite:     { from: screening, to: interview }
+                make_offer: { from: interview, to: offer }
+                hire:       { from: offer,     to: hired }
+                reject:     { from: [applied, screening, interview, offer], to: rejected }

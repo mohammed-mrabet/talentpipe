@@ -1,0 +1,17 @@
+# Local Jenkins:  JENKINS_ADMIN_PASSWORD=... docker compose -f jenkins/docker-compose.yml up -d --build
+# Then open http://localhost:8081 (user: admin).
+services:
+  jenkins:
+    build: .
+    ports: ["127.0.0.1:8081:8080"]
+    environment:
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?set JENKINS_ADMIN_PASSWORD}
+      TALENTPIPE_REPO: ${TALENTPIPE_REPO:-https://github.com/mohammed-mrabet/talentpipe.git}
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      # Lets the pipeline use the host's Docker. Convenient locally; on a shared
+      # server prefer dedicated build agents (this socket is root on the host).
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add: ["${DOCKER_GID:-999}"]
+volumes:
+  jenkins_home: {}

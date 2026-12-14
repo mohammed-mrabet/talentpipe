@@ -1,0 +1,149 @@
+# TalentPipe — full stack.  Usage:
+#   ./scripts/generate-secrets.sh && docker compose up -d --build
+#   Back-office: http://localhost:8080   Careers site: http://localhost:3001
+#   RabbitMQ UI: http://localhost:15672  Mailpit (e-mails): http://localhost:8025
+name: talentpipe
+
+x-restart: &restart
+  restart: unless-stopped
+
+networks:
+  # Only the two front ends are published. The internal network has no route
+  # to the outside world: the core API and the databases cannot be reached
+  # (or reach out) directly.
+  edge: {}
+  internal:
+    internal: true
+
+volumes:
+  pgdata: {}
+  rabbitmq: {}
+  cv-storage: {}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    <<: *restart
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/generate-secrets.sh}
+      GATEWAY_DB_PASSWORD: ${GATEWAY_DB_PASSWORD:?}
+      CORE_DB_PASSWORD: ${CORE_DB_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql.tpl:/docker-entrypoint-initdb.d/init.sql.tpl:ro
+      - ./infra/postgres/init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    <<: *restart
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-talentpipe}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?}
+    volumes: [rabbitmq:/var/lib/rabbitmq]
+    networks: [internal, edge]
+    ports: ["127.0.0.1:15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    <<: *restart
+    networks: [internal, edge]
+    ports: ["127.0.0.1:8025:8025"]
+
+  gateway:
+    build: ./services/gateway
+    <<: *restart
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://gateway:${GATEWAY_DB_PASSWORD}@postgres:5432/gateway
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:?run scripts/generate-secrets.sh}
+      CORE_API_URL: http://core-api:8000
+      CORS_ORIGINS: http://localhost:8080,http://localhost:3001
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD}
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [internal, edge]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  core-api:
+    build: ./services/core-api
+    <<: *restart
+    environment: &core-env
+      APP_ENV: prod
+      APP_SECRET: ${CORE_APP_SECRET:?}
+      DATABASE_URL: postgresql://core:${CORE_DB_PASSWORD}@postgres:5432/core?serverVersion=16&charset=utf8
+      JWKS_URL: http://gateway:3000/.well-known/jwks.json
+      AMQP_URL: amqp://${RABBITMQ_USER:-talentpipe}:${RABBITMQ_PASSWORD}@rabbitmq:5672/%2f
+      CV_STORAGE_DIR: /app/var/storage/cv
+    # Schema migrations run before the server starts (idempotent).
+    command: ["sh", "-c", "php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration && exec frankenphp php-server --listen :8000 --root public/"]
+    volumes: [cv-storage:/app/var/storage]
+    depends_on:
+      postgres: { condition: service_healthy }
+      gateway: { condition: service_healthy }
+    networks: [internal]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  outbox-relay:
+    build: ./services/core-api
+    <<: *restart
+    environment: *core-env
+    command: ["php", "bin/console", "app:outbox:relay"]
+    depends_on:
+      core-api: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    networks: [internal]
+    healthcheck: { disable: true }
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  notifications:
+    build: ./services/notifications
+    <<: *restart
+    environment:
+      NODE_ENV: production
+      AMQP_URL: amqp://${RABBITMQ_USER:-talentpipe}:${RABBITMQ_PASSWORD}@rabbitmq:5672
+      SMTP_URL: smtp://mailpit:1025
+      JWKS_URL: http://gateway:3000/.well-known/jwks.json
+      CORS_ORIGINS: http://localhost:8080
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+      gateway: { condition: service_healthy }
+    networks: [internal, edge]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  backoffice:
+    build: ./apps/backoffice
+    <<: *restart
+    ports: ["8080:8080"]
+    depends_on: [gateway, notifications]
+    networks: [edge]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+
+  careers:
+    build: ./apps/careers
+    <<: *restart
+    environment:
+      GATEWAY_INTERNAL_URL: http://gateway:3000
+    ports: ["3001:3001"]
+    depends_on: [gateway]
+    networks: [edge]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]

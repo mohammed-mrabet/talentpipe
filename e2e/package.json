@@ -1,0 +1,8 @@
+{
+  "name": "@talentpipe/e2e",
+  "private": true,
+  "type": "module",
+  "description": "End-to-end smoke test of the running TalentPipe stack (gateway, core API, RabbitMQ, notifications)",
+  "scripts": { "smoke": "node smoke.mjs" },
+  "dependencies": { "socket.io-client": "^4.8.1" }
+}
