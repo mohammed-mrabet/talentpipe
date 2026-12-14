@@ -91,5 +91,8 @@ jobs:
             -e ADMIN_EMAIL="$(grep ^SEED_ADMIN_EMAIL .env | cut -d= -f2)" \
             -e ADMIN_PASSWORD="$(grep ^SEED_ADMIN_PASSWORD .env | cut -d= -f2)" \
             node:22-alpine sh -c 'npm ci && node smoke.mjs'
-      - if: failure()
-        run: docker compose logs --no-color || true
+      - name: Service status and logs (on failure)
+        if: failure()
+        run: |
+          docker compose ps -a || true
+          docker compose logs --no-color --tail=80 || true

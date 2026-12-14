@@ -1,7 +1,13 @@
 # syntax=docker/dockerfile:1.7
 # FrankenPHP: PHP 8.3 + Caddy in one production-grade image (HTTP/2, worker mode ready).
 FROM dunglas/frankenphp:1-php8.3-alpine AS base
-RUN install-php-extensions pdo_pgsql intl opcache zip sockets
+# The official frankenphp binary carries CAP_NET_BIND_SERVICE (to bind ports 80/443).
+# We listen on 8000 and the container drops every capability, so remove it: with
+# cap_drop ALL the kernel would otherwise refuse to execute the binary at all.
+RUN install-php-extensions pdo_pgsql intl opcache zip sockets \
+ && apk add --no-cache libcap \
+ && setcap -r /usr/local/bin/frankenphp \
+ && apk del libcap
 WORKDIR /app
 ENV APP_ENV=prod APP_DEBUG=0 SERVER_NAME=":8000" \
     XDG_CONFIG_HOME=/tmp/caddy/config XDG_DATA_HOME=/tmp/caddy/data
