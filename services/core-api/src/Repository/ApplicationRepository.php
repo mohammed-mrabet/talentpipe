@@ -36,7 +36,6 @@ class ApplicationRepository extends ServiceEntityRepository
             $qb->andWhere('a.stage = :stage')->setParameter('stage', $stage);
         }
         $total = (int) (clone $qb)->select('COUNT(a.id)')->getQuery()->getSingleScalarResult();
-        /** @var list<Application> $items */
         if ('match' === $sort) {
             // Best matches first; not-yet-scored applications last.
             $qb->addSelect('CASE WHEN a.matchScore IS NULL THEN 1 ELSE 0 END AS HIDDEN unscored')
@@ -44,6 +43,7 @@ class ApplicationRepository extends ServiceEntityRepository
         } else {
             $qb->orderBy('a.submittedAt', 'DESC');
         }
+        /** @var list<Application> $items */
         $items = $qb
             ->setFirstResult(($page - 1) * $size)->setMaxResults($size)
             ->getQuery()->getResult();
