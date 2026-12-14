@@ -13,11 +13,13 @@ import { createPublicKey, KeyObject } from 'node:crypto';
 import { GATEWAY_CONFIG, GatewayConfig } from '../config';
 
 export type Role = 'ADMIN' | 'RECRUITER' | 'HIRING_MANAGER';
+/** Roles of machine clients (OAuth2 client credentials), never given to people. */
+export type ServiceRole = 'SERVICE_MATCHING';
 
 export interface AccessClaims extends JWTPayload {
   sub: string;
   email: string;
-  roles: Role[];
+  roles: (Role | ServiceRole)[];
 }
 
 /**
@@ -53,14 +55,17 @@ export class KeysService implements OnModuleInit {
     return { keys: [this.publicJwk] };
   }
 
-  async signAccessToken(claims: { sub: string; email: string; roles: Role[] }): Promise<string> {
+  async signAccessToken(
+    claims: { sub: string; email: string; roles: (Role | ServiceRole)[] },
+    ttlSeconds = this.config.jwt.accessTtlSeconds,
+  ): Promise<string> {
     return new SignJWT({ email: claims.email, roles: claims.roles })
       .setProtectedHeader({ alg: 'RS256', kid: this.config.jwt.keyId, typ: 'JWT' })
       .setSubject(claims.sub)
       .setIssuer(this.config.jwt.issuer)
       .setAudience(this.config.jwt.audience)
       .setIssuedAt()
-      .setExpirationTime(`${this.config.jwt.accessTtlSeconds}s`)
+      .setExpirationTime(`${ttlSeconds}s`)
       .setJti(crypto.randomUUID())
       .sign(this.privateKey);
   }

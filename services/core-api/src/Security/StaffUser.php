@@ -12,7 +12,7 @@ use Symfony\Component\Security\Core\User\UserInterface;
  */
 final class StaffUser implements UserInterface
 {
-    public const ROLES = ['ADMIN', 'RECRUITER', 'HIRING_MANAGER'];
+    public const ROLES = ['ADMIN', 'RECRUITER', 'HIRING_MANAGER', 'SERVICE_MATCHING'];
 
     /** @param list<string> $roles gateway roles, e.g. ["RECRUITER"] */
     public function __construct(

@@ -1,0 +1,87 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: core-api
+  labels: { app: core-api, app.kubernetes.io/part-of: talentpipe, app.kubernetes.io/component: core }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }  # the CV volume is ReadWriteOnce
+  selector: { matchLabels: { app: core-api } }
+  template:
+    metadata:
+      labels: { app: core-api, app.kubernetes.io/part-of: talentpipe }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 82
+        runAsGroup: 82
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: core-api
+          image: talentpipe-core-api:latest
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration && exec frankenphp php-server --listen :8000 --root public/"]
+          ports:
+            - { name: http, containerPort: 8000 }
+          env:
+            # Only the secrets this service needs (least privilege); declared first so $(VAR) can use them.
+            - name: CORE_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: talentpipe-secrets, key: CORE_DB_PASSWORD } }
+            - name: CORE_APP_SECRET
+              valueFrom: { secretKeyRef: { name: talentpipe-secrets, key: CORE_APP_SECRET } }
+            - name: RABBITMQ_USER
+              valueFrom: { secretKeyRef: { name: talentpipe-secrets, key: RABBITMQ_USER } }
+            - name: RABBITMQ_PASSWORD
+              valueFrom: { secretKeyRef: { name: talentpipe-secrets, key: RABBITMQ_PASSWORD } }
+            - { name: APP_ENV, value: "prod" }
+            - { name: JWKS_URL, value: "http://gateway:3000/.well-known/jwks.json" }
+            - { name: CV_STORAGE_DIR, value: "/app/var/storage/cv" }
+            - name: DATABASE_URL
+              value: postgresql://core:$(CORE_DB_PASSWORD)@postgres:5432/core?serverVersion=16&charset=utf8
+            - name: AMQP_URL
+              value: amqp://$(RABBITMQ_USER):$(RABBITMQ_PASSWORD)@rabbitmq:5672/%2f
+            - name: APP_SECRET
+              value: $(CORE_APP_SECRET)
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 100m, memory: 192Mi }
+            limits: { cpu: 1, memory: 512Mi }
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          volumeMounts:
+            - { name: cv-storage, mountPath: /app/var/storage }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: cv-storage
+          persistentVolumeClaim: { claimName: cv-storage }
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: core-api
+  labels: { app: core-api }
+spec:
+  selector: { app: core-api }
+  ports:
+    - { name: http, port: 8000, targetPort: http }
+---
+# CVs: one ReadWriteOnce volume, so the core API runs as a single replica here.
+# Several replicas would need object storage (S3-compatible) instead: see docs/KUBERNETES.md.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cv-storage
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 2Gi } }

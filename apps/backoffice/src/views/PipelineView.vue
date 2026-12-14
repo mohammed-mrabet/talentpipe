@@ -3,13 +3,17 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { api, ApiError } from '../api/client';
 import type { ApplicationSummary, Job, Page, Stage, Transition } from '../api/types';
 import ApplicationPanel from '../components/ApplicationPanel.vue';
+import MatchBadge from '../components/MatchBadge.vue';
 import Modal from '../components/Modal.vue';
 import { STAGES, TRANSITION_LABEL, transitionBetween } from '../domain/pipeline';
 import { useLive } from '../stores/live';
+import { useSession } from '../stores/session';
 
 const live = useLive();
+const session = useSession();
 const jobs = ref<Job[]>([]);
 const jobId = ref('');
+const sort = ref<'recent' | 'match'>('recent');
 const cards = ref<ApplicationSummary[]>([]);
 const notice = ref('');
 const selected = ref<string | null>(null);
@@ -18,6 +22,15 @@ const over = ref<Stage | null>(null);
 const pendingReject = ref<ApplicationSummary | null>(null);
 const reason = ref('');
 
+async function exportCsv() {
+  const q = new URLSearchParams();
+  if (jobId.value) q.set('jobId', jobId.value);
+  const blob = await api.blob(`/api/exports/applications.csv?${q}`);
+  const url = URL.createObjectURL(blob);
+  Object.assign(document.createElement('a'), { href: url, download: `candidatures-${new Date().toISOString().slice(0, 10)}.csv` }).click();
+  URL.revokeObjectURL(url);
+}
+
 const columns = computed(() =>
   STAGES.map((s) => ({ ...s, items: cards.value.filter((c) => c.stage === s.id) })),
 );
@@ -25,6 +38,7 @@ const columns = computed(() =>
 async function load() {
   const q = new URLSearchParams({ size: '100' });
   if (jobId.value) q.set('jobId', jobId.value);
+  if (sort.value === 'match') q.set('sort', 'match');
   cards.value = (await api.get<Page<ApplicationSummary>>(`/api/applications?${q}`)).items;
 }
 
@@ -92,12 +106,19 @@ onUnmounted(() => stop?.());
     <div class="page-head">
       <div>
         <h1>Pipeline</h1>
-        <p class="muted">Glissez une carte vers l'étape suivante. Les droits et l'ordre du processus sont vérifiés par le serveur.</p>
+        <p class="muted">Glissez une carte vers l'étape suivante ; le serveur vérifie les droits et l'ordre du processus.</p>
       </div>
+      <div class="row">
+      <button v-if="session.canRecruit" class="btn" @click="exportCsv">Exporter (Excel)</button>
+      <select v-model="sort" class="input" style="width: 230px" aria-label="Ordre des cartes" @change="load">
+        <option value="recent">Plus récentes d'abord</option>
+        <option value="match">Plus pertinentes d'abord</option>
+      </select>
       <select v-model="jobId" class="input" style="width: 280px" @change="load">
         <option value="">Toutes les offres</option>
         <option v-for="j in jobs" :key="j.id" :value="j.id">{{ j.title }}</option>
       </select>
+      </div>
     </div>
     <p v-if="notice" class="alert notice">{{ notice }}</p>
 
@@ -132,6 +153,7 @@ onUnmounted(() => stop?.());
           <div class="row meta">
             <span class="small muted">{{ daysAgo(c.submittedAt) }}</span>
             <span class="spacer" />
+            <MatchBadge :match="c.match" />
             <span v-if="c.rating" class="stars" :aria-label="`${c.rating} sur 5`">{{ '★'.repeat(c.rating) }}</span>
           </div>
         </article>

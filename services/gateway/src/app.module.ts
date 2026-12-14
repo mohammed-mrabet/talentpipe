@@ -5,12 +5,14 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
+import { ServiceTokenController } from './auth/service-token';
 import { JwtAuthGuard, RolesGuard } from './auth/guards';
 import { RequestIdMiddleware } from './common/request-id.middleware';
 import { GATEWAY_CONFIG, GatewayConfig } from './config';
 import { HealthController } from './health/health.controller';
 import { ProxyController } from './proxy/proxy.controller';
 import { ProxyService } from './proxy/proxy.service';
+import { MetricsMiddleware, MetricsServer } from './metrics/metrics';
 import { KeysService } from './security/keys.service';
 import { RefreshToken } from './users/refresh-token.entity';
 import { User } from './users/user.entity';
@@ -42,13 +44,14 @@ export class AppModule implements NestModule {
         } as never),
         TypeOrmModule.forFeature([User, RefreshToken]),
       ],
-      controllers: [AuthController, HealthController, ProxyController],
+      controllers: [AuthController, ServiceTokenController, HealthController, ProxyController],
       providers: [
         { provide: GATEWAY_CONFIG, useValue: config },
         KeysService,
         UsersService,
         AuthService,
         ProxyService,
+        MetricsServer,
         // Order matters: rate limit, then authenticate, then authorize.
         { provide: APP_GUARD, useClass: ThrottlerGuard },
         { provide: APP_GUARD, useClass: JwtAuthGuard },
@@ -58,6 +61,6 @@ export class AppModule implements NestModule {
   }
 
   configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(RequestIdMiddleware).forRoutes('*');
+    consumer.apply(RequestIdMiddleware, MetricsMiddleware).forRoutes('*');
   }
 }

@@ -35,7 +35,7 @@ La livraison est **au moins une fois** (*at-least-once*). Les consommateurs déd
 
 | Type | Champs en plus | Effet côté notifications |
 |---|---|---|
-| `application.submitted` | — | notification temps réel aux recruteurs et au manager + accusé de réception au candidat |
+| `application.submitted` | — | notification temps réel aux recruteurs et au manager + accusé de réception au candidat ; **service IA** : calcul du score de pertinence (file `matching.events`) |
 | `application.stage_changed` | `from`, `to` (étapes), `changedBy` | notification temps réel ; e-mail au candidat si `to = rejected` |
 | `interview.scheduled` | `interviewId`, `scheduledAt` (ISO 8601), `durationMinutes` (1–480), `location` | notification + invitation au candidat (heure de Paris) |
 

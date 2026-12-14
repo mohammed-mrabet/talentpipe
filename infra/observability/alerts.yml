@@ -1,0 +1,32 @@
+groups:
+  - name: talentpipe
+    rules:
+      - alert: OutboxStuck
+        expr: talentpipe_outbox_lag_seconds > 120
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "Domain events are not reaching RabbitMQ (oldest one waits for {{ $value }}s)"
+      - alert: GatewayErrorRate
+        expr: sum(rate(http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(http_requests_total[5m])), 1) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "More than 5% of gateway responses are 5xx"
+      - alert: RefreshTokenReuse
+        expr: increase(auth_refresh_token_reuse_total[10m]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "A rotated refresh token was replayed: possible session theft (session revoked)"
+      - alert: LoginBruteForce
+        expr: sum(rate(auth_logins_total{outcome=~"invalid|locked"}[5m])) * 60 > 20
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "More than 20 failed logins per minute"
+      - alert: MatchingErrors
+        expr: sum(rate(matching_events_total{outcome="error"}[10m])) > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "The matching service keeps failing to score applications"

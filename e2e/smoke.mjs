@@ -41,6 +41,29 @@ async function move(appId, transition, token, reason) {
   return call('POST', `/api/applications/${appId}/transitions`, { token, body: { transition, expectedVersion: body.version, reason } });
 }
 
+/** A small but real PDF with extractable text (fictitious CV), xref offsets computed. */
+function cvPdf(text) {
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    null,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  const stream = `BT /F1 11 Tf 40 780 Td (${text.replace(/[()\\]/g, '')}) Tj ET`;
+  objs[3] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
+  let pdf = '%PDF-1.7\n';
+  const offsets = objs.map((body, i) => {
+    const at = pdf.length;
+    pdf += `${i + 1} 0 obj\n${body}\nendobj\n`;
+    return at;
+  });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
+  pdf += `trailer << /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return pdf;
+}
+
 const waitFor = (fn, ms = 10_000) =>
   new Promise((resolve, reject) => {
     const start = Date.now();
@@ -84,7 +107,7 @@ const form = new FormData();
 form.set('fullName', 'Camille Test');
 form.set('email', email);
 form.set('consent', '1');
-form.set('cv', new Blob(['%PDF-1.7\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n'], { type: 'application/pdf' }), 'cv.pdf');
+form.set('cv', new Blob([cvPdf('Camille Test - Developpeuse PHP 8, Symfony 7, PostgreSQL, Docker, microservices, Git')], { type: 'application/pdf' }), 'cv.pdf');
 const applied = await call('POST', `/api/public/jobs/${job.body.id}/applications`, { form });
 check(applied.status === 201 && /^[A-F0-9]{10}$/.test(applied.body.reference), 'candidate applies with a PDF CV');
 
@@ -100,6 +123,16 @@ check(true, 'recruiter receives the new application in real time (outbox → Rab
 // 6. Workflow with separation of duties
 const list = await call('GET', `/api/applications?jobId=${job.body.id}`, { token: recruiter.token });
 const appId = list.body.items[0].id;
+
+if (process.env.EXPECT_MATCHING === '1') {
+  // The matching service consumed the event, read the CV and stored an explained score.
+  let match = null;
+  await waitFor(() => {
+    void call('GET', `/api/applications/${appId}`, { token: recruiter.token }).then((r) => (match = r.body.match));
+    return match !== null;
+  }, 20_000);
+  check(match.score >= 0 && match.score <= 100 && Array.isArray(match.matchedSkills), `CV analysed by the matching service (score ${match.score}, ${match.matchedSkills.join(', ')})`);
+}
 check((await move(appId, 'screen', recruiter.token)).status === 200, 'recruiter screens the application');
 check((await move(appId, 'invite', recruiter.token)).status === 200, 'recruiter invites to interview');
 check((await move(appId, 'make_offer', recruiter.token)).status === 403, 'recruiter cannot make the offer');

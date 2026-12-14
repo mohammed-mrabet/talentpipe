@@ -51,6 +51,9 @@ export default function ApplyForm({ jobId }: { jobId: string }) {
       <div className={styles.done} role="status">
         <strong>Merci, votre candidature est bien envoyée.</strong>
         <p>Vous allez recevoir un e-mail de confirmation. Votre référence : <code>{state.reference}</code></p>
+        <p>
+          Gardez-la : elle permet de <Link href="/suivi">suivre votre candidature</Link>.
+        </p>
       </div>
     );
   }

@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  labels: { app: gateway, app.kubernetes.io/part-of: talentpipe, app.kubernetes.io/component: api-gateway }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: gateway } }
+  template:
+    metadata:
+      labels: { app: gateway, app.kubernetes.io/part-of: talentpipe }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: gateway
+          image: talentpipe-gateway:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 3000 }
+            - { name: metrics, containerPort: 9464 }
+          env:
+            # Only the secrets this service needs (least privilege); declared first so $(VAR) can use them.
+            - name: GATEWAY_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: talentpipe-secrets, key: GATEWAY_DB_PASSWORD } }
+            - name: JWT_PRIVATE_KEY
+              valueFrom: { secretKeyRef: { name: talentpipe-secrets, key: JWT_PRIVATE_KEY } }
+            - name: SEED_ADMIN_EMAIL
+              valueFrom: { secretKeyRef: { name: talentpipe-secrets, key: SEED_ADMIN_EMAIL } }
+            - name: SEED_ADMIN_PASSWORD
+              valueFrom: { secretKeyRef: { name: talentpipe-secrets, key: SEED_ADMIN_PASSWORD } }
+            - name: MATCHING_CLIENT_SECRET
+              valueFrom: { secretKeyRef: { name: talentpipe-secrets, key: MATCHING_CLIENT_SECRET } }
+            - { name: NODE_ENV, value: "production" }
+            - { name: CORE_API_URL, value: "http://core-api:8000" }
+            - { name: CORS_ORIGINS, value: "http://localhost:8080,http://localhost:3001" }
+            - name: DATABASE_URL
+              value: postgres://gateway:$(GATEWAY_DB_PASSWORD)@postgres:5432/gateway
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          readinessProbe:
+            httpGet: { path: /health, port: 3000 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 3000 }
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  labels: { app: gateway }
+spec:
+  selector: { app: gateway }
+  ports:
+    - { name: http, port: 3000, targetPort: http }
+    - { name: metrics, port: 9464, targetPort: metrics }
+---
+# Stateless: scales on CPU (requires metrics-server in the cluster).
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: gateway
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: gateway }
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }
+---
+# Keep at least one gateway during node drains and upgrades.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: gateway
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: gateway } }

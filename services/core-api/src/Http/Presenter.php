@@ -67,6 +67,10 @@ final class Presenter
             'job' => ['id' => $a->getJob()->getId()->toRfc4122(), 'title' => $a->getJob()->getTitle()],
             'candidate' => ['id' => $c->getId()->toRfc4122(), 'fullName' => $c->getFullName()],
             'hasCv' => null !== $a->getCv(),
+            'match' => null === $a->getMatchScore() ? null : [
+                'score' => $a->getMatchScore(),
+                'matchedAt' => $a->getMatchedAt()?->format(\DATE_ATOM),
+            ] + ($a->getMatchDetails() ?? []),
             'allowedTransitions' => $allowedTransitions,
         ];
         if ($withDetails) {

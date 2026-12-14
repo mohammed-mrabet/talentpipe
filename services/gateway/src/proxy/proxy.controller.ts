@@ -23,6 +23,13 @@ export class ProxyController {
     return this.proxy.forward(req, res, req.id);
   }
 
+  /** Service-to-service endpoints of the core API are only reachable inside the network. */
+  @Public()
+  @All('api/internal/*path')
+  internalNotExposed(@Res() res: Response): void {
+    res.status(404).json({ statusCode: 404, message: 'Not Found' });
+  }
+
   @All('api/*path')
   forwardPrivate(@Req() req: AuthenticatedRequest & RequestWithId, @Res() res: Response): Promise<void> {
     return this.proxy.forward(req, res, req.id);

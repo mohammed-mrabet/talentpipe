@@ -10,3 +10,8 @@ framework:
             policy: fixed_window
             limit: 3
             interval: '1 day'
+        # Candidates checking the status of their application (careers site).
+        status_lookup_per_ip:
+            policy: sliding_window
+            limit: 20
+            interval: '1 hour'

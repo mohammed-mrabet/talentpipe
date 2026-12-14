@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes } from 'node:crypto';
 import { IsNull, Repository } from 'typeorm';
 import { GATEWAY_CONFIG, GatewayConfig } from '../config';
+import { logins, refreshReuse } from '../metrics/metrics';
 import { KeysService } from '../security/keys.service';
 import { RefreshToken } from '../users/refresh-token.entity';
 import { User } from '../users/user.entity';
@@ -31,6 +32,7 @@ export class AuthService {
 
   async login(email: string, password: string, userAgent?: string): Promise<TokenPair> {
     const result = await this.users.verifyCredentials(email, password);
+    logins.inc({ outcome: result.ok ? 'success' : result.reason });
     if (!result.ok) {
       // Same message for unknown e-mail, wrong password and locked account.
       throw new UnauthorizedException('Invalid credentials');
@@ -50,6 +52,7 @@ export class AuthService {
     if (stored.usedAt) {
       // A rotated token came back: someone holds a copy. Kill the whole session family.
       await this.revokeFamily(stored.family, now);
+      refreshReuse.inc();
       this.logger.warn(`Refresh token reuse detected, family ${stored.family} revoked (user ${stored.user.id})`);
       throw new UnauthorizedException('Invalid refresh token');
     }

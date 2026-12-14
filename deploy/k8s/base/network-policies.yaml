@@ -1,0 +1,112 @@
+# Zero trust inside the namespace: nothing is reachable unless allowed below.
+# Mirrors the "internal" network of docker-compose, at pod level.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: default-deny-ingress }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+# Entry points: the two front ends accept traffic from anywhere (ingress controller, port-forward).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: frontends-public }
+spec:
+  podSelector:
+    matchExpressions: [{ key: app, operator: In, values: [backoffice, careers] }]
+  policyTypes: [Ingress]
+  ingress: [{}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: gateway }
+spec:
+  podSelector: { matchLabels: { app: gateway } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                # front ends (proxy), JWKS readers, matching (client credentials)
+                values: [backoffice, careers, core-api, notifications, matching]
+      ports: [{ port: 3000 }]
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+      ports: [{ port: 9464 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: core-api }
+spec:
+  podSelector: { matchLabels: { app: core-api } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions: [{ key: app, operator: In, values: [gateway, matching] }]
+      ports: [{ port: 8000 }]
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+      ports: [{ port: 8000 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: notifications }
+spec:
+  podSelector: { matchLabels: { app: notifications } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app: backoffice } } }]
+      ports: [{ port: 3002 }]
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+      ports: [{ port: 9464 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: matching }
+spec:
+  podSelector: { matchLabels: { app: matching } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+      ports: [{ port: 8001 }]
+---
+# Databases: each one only from the services that own data in it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: postgres }
+spec:
+  podSelector: { matchLabels: { app: postgres } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions: [{ key: app, operator: In, values: [gateway, core-api, outbox-relay, gdpr-purge] }]
+      ports: [{ port: 5432 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: rabbitmq }
+spec:
+  podSelector: { matchLabels: { app: rabbitmq } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions: [{ key: app, operator: In, values: [outbox-relay, notifications, matching] }]
+      ports: [{ port: 5672 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: mailpit }
+spec:
+  podSelector: { matchLabels: { app: mailpit } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app: notifications } } }]
+      ports: [{ port: 1025 }]
+    - ports: [{ port: 8025 }]   # web UI (dev / CI only)

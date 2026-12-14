@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: matching
+  labels: { app: matching, app.kubernetes.io/part-of: talentpipe, app.kubernetes.io/component: ai }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: matching } }
+  template:
+    metadata:
+      labels: { app: matching, app.kubernetes.io/part-of: talentpipe }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: matching
+          image: talentpipe-matching:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8001 }
+          env:
+            # Only the secrets this service needs (least privilege); declared first so $(VAR) can use them.
+            - name: MATCHING_CLIENT_SECRET
+              valueFrom: { secretKeyRef: { name: talentpipe-secrets, key: MATCHING_CLIENT_SECRET } }
+            - name: RABBITMQ_USER
+              valueFrom: { secretKeyRef: { name: talentpipe-secrets, key: RABBITMQ_USER } }
+            - name: RABBITMQ_PASSWORD
+              valueFrom: { secretKeyRef: { name: talentpipe-secrets, key: RABBITMQ_PASSWORD } }
+            - { name: APP_ENV, value: "production" }
+            - { name: GATEWAY_URL, value: "http://gateway:3000" }
+            - { name: CORE_API_URL, value: "http://core-api:8000" }
+            - name: AMQP_URL
+              value: amqp://$(RABBITMQ_USER):$(RABBITMQ_PASSWORD)@rabbitmq:5672
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          readinessProbe:
+            httpGet: { path: /health, port: 8001 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8001 }
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: matching
+  labels: { app: matching }
+spec:
+  selector: { app: matching }
+  ports:
+    - { name: http, port: 8001, targetPort: http }

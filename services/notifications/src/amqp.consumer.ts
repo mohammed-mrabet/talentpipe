@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nest
 import type { Channel, ChannelModel, ConsumeMessage } from 'amqplib';
 import { connect } from 'amqplib';
 import { InvalidEventError, parseEvent } from './events';
+import { eventsHandled } from './metrics';
 import { EventProcessor } from './processor';
 import { NOTIFICATIONS_CONFIG, NotificationsConfig } from './config';
 
@@ -109,6 +110,7 @@ export class AmqpConsumer implements OnModuleInit, OnModuleDestroy {
     if (!msg) return;
     const retries = Number(msg.properties.headers?.[RETRY_HEADER] ?? 0);
     const outcome = await decide(this.processor, msg.content, retries, this.config.maxRetries);
+    eventsHandled.inc({ outcome });
     switch (outcome) {
       case 'ack':
         ch.ack(msg);

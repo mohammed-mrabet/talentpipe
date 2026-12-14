@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { DomainEvent } from './events';
 import { Mailer, MAILER, templates } from './mail';
+import { emailsSent } from './metrics';
 
 /** A real-time message for the back-office, without candidate contact details. */
 export interface LiveNotification {
@@ -82,6 +83,7 @@ export class EventProcessor {
       case 'application.submitted':
         this.live.publish(staff, { ...base, message: `Nouvelle candidature de ${p.candidateName} – ${p.jobTitle}` });
         await this.mailer.send({ to: p.candidateEmail, ...templates.applicationReceived(p.candidateName, p.jobTitle) });
+        emailsSent.inc({ template: 'application_received' });
         break;
 
       case 'application.stage_changed': {
@@ -92,6 +94,7 @@ export class EventProcessor {
         });
         if (to === 'rejected') {
           await this.mailer.send({ to: p.candidateEmail, ...templates.rejection(p.candidateName, p.jobTitle) });
+          emailsSent.inc({ template: 'rejection' });
         }
         break;
       }
@@ -103,6 +106,7 @@ export class EventProcessor {
           to: p.candidateEmail,
           ...templates.interviewInvitation(p.candidateName, p.jobTitle, new Date(scheduledAt), durationMinutes, location),
         });
+        emailsSent.inc({ template: 'interview_invitation' });
         break;
       }
     }

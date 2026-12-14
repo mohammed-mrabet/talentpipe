@@ -1,0 +1,50 @@
+# GDPR storage limitation: anonymise candidates 24 months after the end of the process.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: gdpr-purge
+  labels: { app: gdpr-purge, app.kubernetes.io/part-of: talentpipe }
+spec:
+  schedule: "17 3 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels: { app: gdpr-purge, app.kubernetes.io/part-of: talentpipe }
+        spec:
+          restartPolicy: OnFailure
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 82
+            runAsGroup: 82
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: purge
+              image: talentpipe-core-api:latest
+              imagePullPolicy: IfNotPresent
+              command: ["php", "bin/console", "app:gdpr:purge", "--months=24"]
+              env:
+              # Only the secrets this service needs (least privilege); declared first so $(VAR) can use them.
+                - name: CORE_DB_PASSWORD
+                  valueFrom: { secretKeyRef: { name: talentpipe-secrets, key: CORE_DB_PASSWORD } }
+                - name: CORE_APP_SECRET
+                  valueFrom: { secretKeyRef: { name: talentpipe-secrets, key: CORE_APP_SECRET } }
+                - { name: APP_ENV, value: prod }
+                - { name: CV_STORAGE_DIR, value: /app/var/storage/cv }
+                - name: DATABASE_URL
+                  value: postgresql://core:$(CORE_DB_PASSWORD)@postgres:5432/core?serverVersion=16&charset=utf8
+                - name: APP_SECRET
+                  value: $(CORE_APP_SECRET)
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: { drop: [ALL] }
+              volumeMounts:
+                - { name: cv-storage, mountPath: /app/var/storage }
+          volumes:
+            - name: cv-storage
+              persistentVolumeClaim: { claimName: cv-storage }

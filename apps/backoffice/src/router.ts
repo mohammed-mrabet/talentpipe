@@ -7,6 +7,7 @@ export const router = createRouter({
     { path: '/login', component: () => import('./views/LoginView.vue'), meta: { public: true } },
     { path: '/', component: () => import('./views/DashboardView.vue') },
     { path: '/offres', component: () => import('./views/JobsView.vue') },
+    { path: '/entretiens', component: () => import('./views/CalendarView.vue') },
     { path: '/pipeline', component: () => import('./views/PipelineView.vue') },
     { path: '/equipe', component: () => import('./views/UsersView.vue'), meta: { admin: true } },
     { path: '/:pathMatch(.*)*', redirect: '/' },

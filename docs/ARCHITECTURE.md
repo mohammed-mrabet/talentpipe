@@ -10,6 +10,9 @@ flowchart LR
     G["API Gateway<br/>NestJS 11"]
     N["Notifications<br/>NestJS 11 + Socket.IO"]
   end
+  subgraph Obs["Observabilité"]
+    P["Prometheus + Grafana"]
+  end
   subgraph Internal["Réseau interne (sans accès extérieur)"]
     S["Cœur métier<br/>Symfony 7.4"]
     R["Relais outbox<br/>Symfony console"]
@@ -17,6 +20,7 @@ flowchart LR
     PG1[("PostgreSQL<br/>base gateway")]
     PG2[("PostgreSQL<br/>base core")]
     M["SMTP<br/>(Mailpit en local)"]
+    AI["Tri des CV<br/>Python / FastAPI"]
   end
 
   C -- "SSR + /api/public" --> G
@@ -29,6 +33,10 @@ flowchart LR
   R -- "publie (confirmé)" --> MQ
   MQ -- "application.*, interview.*" --> N
   N --> M
+  MQ -- "application.submitted" --> AI
+  AI -- "jeton de service, lit offre + CV, écrit le score" --> S
+  AI -. "client credentials" .-> G
+  P -. "métriques (ports internes)" .-> G & S & N & AI
   S -. "clé publique (JWKS)" .-> G
   N -. "clé publique (JWKS)" .-> G
 ```
@@ -41,7 +49,8 @@ flowchart LR
 | **Cœur métier** (Symfony) | Règles du recrutement : offres, candidatures, machine à états, droits par objet, entretiens, audit, RGPD, outbox | offres, candidats, candidatures, CV |
 | **Notifications** (NestJS) | Consomme les événements, pousse le temps réel (WebSocket), envoie les e-mails | aucune (sans état) |
 | **Back-office** (Vue 3) | Outil des recruteurs et managers : tableau de bord, pipeline en glisser-déposer, fiches candidats | — |
-| **Site carrières** (Next.js) | Offres publiques en rendu serveur (référencement), formulaire de candidature | — |
+| **Site carrières** (Next.js) | Offres publiques en rendu serveur (référencement), formulaire de candidature, suivi de candidature | — |
+| **Tri des CV** (Python / FastAPI) | Score de pertinence expliqué : compétences trouvées et manquantes. Aide à la décision, jamais une décision ([MATCHING.md](MATCHING.md)). | aucune (sans état) |
 
 ## Décisions et leurs raisons
 
@@ -69,9 +78,12 @@ Le site carrières doit être référencé et rapide au premier affichage : Next
 **8. Les erreurs au format RFC 9457.**
 Tous les services renvoient `application/problem+json`, avec les erreurs de chaque champ. Les interfaces affichent les messages sans les interpréter.
 
+**9. Un service IA séparé, en Python.**
+L'écosystème de traitement du texte et de l'IA est en Python. Isoler ce service permet de le faire évoluer (vers des *embeddings* ou un modèle plus fin) sans toucher au cœur métier, avec ses propres ressources et ses propres droits.
+
 ## Ce qui viendrait ensuite en production
 
-- **Orchestration** : manifests Kubernetes avec `NetworkPolicy` (équivalent du réseau interne), `HorizontalPodAutoscaler` sur la passerelle et `CronJob` pour `app:gdpr:purge`.
-- **Observabilité** : traces OpenTelemetry entre les services (l'identifiant de requête existe déjà) et métriques Prometheus (profondeur des files, outbox en attente).
+- **Déploiement** : Kubernetes est déjà en place ([KUBERNETES.md](KUBERNETES.md)). Il resterait un stockage objet pour les CV et Redis pour les compteurs partagés, afin de passer le cœur métier à plusieurs réplicas.
+- **Observabilité** : Prometheus et Grafana sont en place. Il resterait le traçage distribué avec OpenTelemetry.
 - **Antivirus** : un service ClamAV appelé avant le stockage des CV.
 - **Gestion des secrets** : un coffre (Vault ou le gestionnaire du cloud) à la place du fichier `.env`.

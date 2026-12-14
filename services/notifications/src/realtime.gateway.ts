@@ -6,6 +6,7 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
+import { liveConnections } from './metrics';
 import { LiveNotification, LivePublisher } from './processor';
 import { TOKEN_VERIFIER, TokenVerifier } from './token-verifier';
 
@@ -52,6 +53,8 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
           client.disconnect(true);
         }, Math.max(0, msLeft)),
       );
+      liveConnections.inc();
+      client.data.counted = true;
       client.emit('ready', { rooms });
     } catch {
       client.emit('error', { message: 'Invalid or expired token' });
@@ -60,6 +63,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   }
 
   handleDisconnect(client: Socket): void {
+    if (client.data.counted) liveConnections.dec();
     const timer = this.expiryTimers.get(client.id);
     if (timer) clearTimeout(timer);
     this.expiryTimers.delete(client.id);

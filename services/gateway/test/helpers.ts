@@ -7,6 +7,7 @@ import { GatewayConfig, loadConfig } from '../src/config';
 import { UsersService } from '../src/users/users.service';
 
 export const ADMIN = { email: 'admin@talentpipe.test', password: 'Admin-Passw0rd-2027' };
+export const MATCHING_SECRET = 'matching-secret-for-tests-0123456789abcdef';
 export const RECRUITER = { email: 'recruiter@talentpipe.test', password: 'Recruiter-Pass-2027' };
 
 export interface RecordedRequest {
@@ -48,6 +49,7 @@ export async function makeApp(overrides: Partial<NodeJS.ProcessEnv> = {}): Promi
     LOCKOUT_MAX_FAILURES: '3',
     CORE_API_URL: 'http://127.0.0.1:9',
     MAX_BODY_BYTES: String(64 * 1024),
+    MATCHING_CLIENT_SECRET: MATCHING_SECRET,
     ...overrides,
   });
   const app = await createApp(config);

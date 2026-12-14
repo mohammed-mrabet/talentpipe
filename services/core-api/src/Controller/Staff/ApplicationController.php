@@ -64,6 +64,7 @@ final class ApplicationController extends AbstractController
             \is_string($stage) ? $stage : null,
             $page,
             $size,
+            'match' === $request->query->get('sort') ? 'match' : 'recent',
         );
 
         return Pagination::response(

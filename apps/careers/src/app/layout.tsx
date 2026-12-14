@@ -22,6 +22,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </Link>
             <nav>
               <Link href="/#offres">Offres</Link>
+              <Link href="/suivi">Suivre ma candidature</Link>
             </nav>
           </div>
         </header>

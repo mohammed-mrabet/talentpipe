@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 /**
  * Typed configuration, read once from the environment and validated at startup.
  * In production the process refuses to start with missing or weak settings
@@ -22,6 +24,8 @@ export interface GatewayConfig {
   /** Account lockout after N failed logins, for lockMinutes. */
   lockout: { maxFailures: number; lockMinutes: number };
   seedAdmin?: { email: string; password: string };
+  /** Machine clients: clientId -> SHA-256 of the secret (the secret itself is never kept). */
+  serviceClients: Record<string, { secretSha256: string; roles: ('SERVICE_MATCHING')[] }>;
   maxBodyBytes: number;
 }
 
@@ -69,7 +73,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
         ? { email: env.SEED_ADMIN_EMAIL, password: env.SEED_ADMIN_PASSWORD }
         : undefined,
     maxBodyBytes: Number(env.MAX_BODY_BYTES ?? 6 * 1024 * 1024),
+    serviceClients: env.MATCHING_CLIENT_SECRET
+      ? { matching: { secretSha256: createHash('sha256').update(env.MATCHING_CLIENT_SECRET).digest('hex'), roles: ['SERVICE_MATCHING'] } }
+      : {},
   };
+  if (env.MATCHING_CLIENT_SECRET !== undefined && env.MATCHING_CLIENT_SECRET.length < 32) {
+    throw new Error('MATCHING_CLIENT_SECRET must be at least 32 characters');
+  }
 
   if (cfg.env === 'production') {
     const problems: string[] = [];

@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: talentpipe
+labels:
+  - pairs: { app.kubernetes.io/part-of: talentpipe }
+resources:
+  - namespace.yaml
+  - infra.yaml
+  - gateway.yaml
+  - core-api.yaml
+  - outbox-relay.yaml
+  - matching.yaml
+  - notifications.yaml
+  - backoffice.yaml
+  - careers.yaml
+  - gdpr-purge.yaml
+  - network-policies.yaml

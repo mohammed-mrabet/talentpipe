@@ -8,6 +8,7 @@ use App\Domain\ContractType;
 use App\Domain\WorkMode;
 use App\Entity\Application;
 use App\Entity\Candidate;
+use App\Entity\Interview;
 use App\Entity\JobOffer;
 use App\Entity\StoredFile;
 use Doctrine\ORM\EntityManagerInterface;
@@ -22,11 +23,11 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 final class DemoSeedCommand
 {
     private const JOBS = [
-        ['Développeur·se PHP / Symfony', 'Engineering', ContractType::Cdi, WorkMode::Hybrid],
-        ['Développeur·se Full Stack NestJS / Vue.js', 'Engineering', ContractType::Cdi, WorkMode::Hybrid],
-        ['Stage PFE – Développement microservices', 'Engineering', ContractType::Internship, WorkMode::OnSite],
-        ['Ingénieur·e DevOps (Jenkins, Docker)', 'Platform', ContractType::Cdi, WorkMode::Remote],
-        ['Chargé·e de recrutement IT', 'People', ContractType::Cdd, WorkMode::OnSite],
+        ['Développeur·se PHP / Symfony', 'Engineering', ContractType::Cdi, WorkMode::Hybrid, 'PHP 8, Symfony, Doctrine, PostgreSQL, tests PHPUnit, Git, API REST.'],
+        ['Développeur·se Full Stack NestJS / Vue.js', 'Engineering', ContractType::Cdi, WorkMode::Hybrid, 'TypeScript, NestJS, Vue.js 3, Pinia, PostgreSQL, tests Jest, Docker.'],
+        ['Stage PFE – Développement microservices', 'Engineering', ContractType::Internship, WorkMode::OnSite, 'Bases en PHP ou TypeScript, API REST, Docker, Git ; curiosité pour les microservices et RabbitMQ.'],
+        ['Ingénieur·e DevOps (Jenkins, Docker)', 'Platform', ContractType::Cdi, WorkMode::Remote, 'Docker, Kubernetes, Jenkins, Terraform, Linux, Prometheus/Grafana.'],
+        ['Chargé·e de recrutement IT', 'People', ContractType::Cdd, WorkMode::OnSite, 'Connaissance des métiers du numérique, sens du contact, anglais.'],
     ];
     private const NAMES = ['Inès Martin', 'Yanis Benali', 'Chloé Durand', 'Omar Haddad', 'Léa Moreau', 'Hugo Petit', 'Nadia Rami', 'Lucas Bernard', 'Sofia Lopez', 'Adam Leroy', 'Emma Garcia', 'Rayan Faure'];
 
@@ -51,10 +52,10 @@ final class DemoSeedCommand
         $now = $this->clock->now();
         $stages = ['applied', 'applied', 'screening', 'interview', 'offer', 'hired', 'rejected'];
         $n = 0;
-        foreach (self::JOBS as $i => [$title, $dept, $contract, $mode]) {
+        foreach (self::JOBS as $i => [$title, $dept, $contract, $mode, $requirements]) {
             $job = new JobOffer($title, $dept, 'Toulouse', $contract, $mode,
                 "Rejoignez une équipe produit qui construit des services web robustes, sécurisés et testés. Vous participerez à la conception, au développement et à la mise en production.",
-                'Bases solides en développement web, goût du travail en équipe, rigueur sur les tests et la sécurité.',
+                $requirements,
                 $manager, 'demo-recruiter', $now->modify(sprintf('-%d days', 30 - $i)));
             $job->publish($now->modify(sprintf('-%d days', 28 - $i)));
             $this->em->persist($job);
@@ -67,6 +68,11 @@ final class DemoSeedCommand
                 $app->setStage($stage, ['now' => $submitted->modify('+7 days')]);
                 $this->em->persist($candidate);
                 $this->em->persist($app);
+                if ('interview' === $stage) {
+                    // Spread demo interviews over the coming working days, 9h-16h (UTC).
+                    $day = $now->setTime(9 + ($n % 4) * 2, 0)->modify(sprintf('+%d weekdays', 1 + $n % 4));
+                    $this->em->persist(new Interview($app, $day, 45, 'Visioconférence', $manager, 'demo-recruiter'));
+                }
                 ++$n;
             }
         }

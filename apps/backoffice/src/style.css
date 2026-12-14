@@ -3,7 +3,7 @@
   --surface: #ffffff;
   --ink: #1b1c1f;
   --ink-2: #4a4d55;
-  --muted: #74777f;
+  --muted: #5f6269;
   --line: #e3e1db;
   --line-strong: #cfccc4;
   --accent: #0e6b63;
@@ -41,7 +41,7 @@ a { color: var(--accent); }
 .btn {
   display: inline-flex; align-items: center; gap: 6px;
   border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
-  padding: 7px 12px; border-radius: 8px; font: inherit; font-weight: 550; cursor: pointer;
+  padding: 7px 12px; border-radius: 8px; font: inherit; font-weight: 550; cursor: pointer; white-space: nowrap;
   transition: background 0.12s, border-color 0.12s;
 }
 .btn:hover { background: #faf9f6; border-color: #bdb9b0; }
@@ -67,7 +67,8 @@ textarea.input { resize: vertical; min-height: 90px; }
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
 .page { padding: 28px 32px 40px; max-width: 1320px; }
-.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
+.page-head .row { flex-wrap: wrap; }
 .page-head p { margin: 4px 0 0; }
 
 .badge {

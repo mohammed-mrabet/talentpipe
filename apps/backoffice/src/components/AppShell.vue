@@ -33,6 +33,7 @@ const ROLE_LABEL = { ADMIN: 'Administrateur', RECRUITER: 'Recrutement', HIRING_M
       <nav>
         <RouterLink to="/" class="nav">Tableau de bord</RouterLink>
         <RouterLink to="/pipeline" class="nav">Pipeline</RouterLink>
+        <RouterLink to="/entretiens" class="nav">Entretiens</RouterLink>
         <RouterLink to="/offres" class="nav">Offres</RouterLink>
         <RouterLink v-if="session.isAdmin" to="/equipe" class="nav">Équipe</RouterLink>
       </nav>

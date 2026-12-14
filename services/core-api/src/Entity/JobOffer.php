@@ -75,7 +75,7 @@ class JobOffer
         return '' === $slug ? 'offre' : substr($slug, 0, 120);
     }
 
-        /**
+    /**
      * Applies a partial update. Keys are checked at runtime against EDITABLE,
      * so a field like "status" or "id" can never be changed through this method.
      *

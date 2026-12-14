@@ -1,0 +1,23 @@
+{
+  "_note": "Données entièrement fictives, écrites pour évaluer le tri. Chaque CV est étiqueté pertinent (1) ou non (0) pour chaque offre par un humain.",
+  "offers": [
+    {"id": "symfony", "title": "Développeur·se PHP / Symfony", "description": "API REST pour nos clients, microservices, Docker, revues de code.", "requirements": "PHP 8, Symfony, Doctrine, PostgreSQL, tests PHPUnit, Git"},
+    {"id": "frontend", "title": "Développeur·se Front-end Vue.js", "description": "Interfaces riches et accessibles, design system, tests.", "requirements": "Vue.js 3, TypeScript, Pinia, HTML/CSS, tests Jest ou Playwright"},
+    {"id": "devops", "title": "Ingénieur·e DevOps", "description": "Industrialiser la livraison : pipelines, conteneurs, observabilité.", "requirements": "Docker, Kubernetes, Jenkins ou GitLab CI, Terraform, Linux, Prometheus/Grafana"},
+    {"id": "data", "title": "Data / IA engineer", "description": "Pipelines de données et modèles de machine learning en production.", "requirements": "Python, SQL, machine learning, scikit-learn, FastAPI, Docker"}
+  ],
+  "cvs": [
+    {"id": "c1", "text": "Développeuse backend 4 ans. PHP 8 et Symfony 7, Doctrine ORM, PostgreSQL. API REST, tests PHPUnit, Git, Docker. Anglais courant.", "labels": {"symfony": 1, "frontend": 0, "devops": 0, "data": 0}},
+    {"id": "c2", "text": "Développeur Laravel et PHP, MySQL, un peu de Symfony en stage. Git, API REST, méthodes agiles Scrum.", "labels": {"symfony": 1, "frontend": 0, "devops": 0, "data": 0}},
+    {"id": "c3", "text": "Ingénieur Java Spring Boot, microservices, Kafka, Oracle, JUnit. Docker et Jenkins pour la CI.", "labels": {"symfony": 0, "frontend": 0, "devops": 0, "data": 0}},
+    {"id": "c4", "text": "Front-end Vue 3 et TypeScript depuis 3 ans, Pinia, HTML CSS SCSS, tests Jest et Playwright, accessibilité.", "labels": {"symfony": 0, "frontend": 1, "devops": 0, "data": 0}},
+    {"id": "c5", "text": "Développeur React et Next.js, TypeScript, JavaScript, CSS, Jest. Curieux de Vue.js.", "labels": {"symfony": 0, "frontend": 1, "devops": 0, "data": 0}},
+    {"id": "c6", "text": "Graphiste et webdesigner : Figma, Photoshop, Illustrator, maquettes, un peu de HTML.", "labels": {"symfony": 0, "frontend": 0, "devops": 0, "data": 0}},
+    {"id": "c7", "text": "SRE : Kubernetes (k8s, Helm), Docker, Terraform sur AWS, GitLab CI, Linux, supervision Prometheus et Grafana.", "labels": {"symfony": 0, "frontend": 0, "devops": 1, "data": 0}},
+    {"id": "c8", "text": "Administrateur systèmes Linux, scripts Bash, Docker, Jenkins, Ansible. Découverte de Kubernetes.", "labels": {"symfony": 0, "frontend": 0, "devops": 1, "data": 0}},
+    {"id": "c9", "text": "Data scientist : Python, pandas, scikit-learn, machine learning, SQL, API FastAPI, Docker.", "labels": {"symfony": 0, "frontend": 0, "devops": 0, "data": 1}},
+    {"id": "c10", "text": "Ingénieur IA : Python, LLM, RAG avec LangChain, FastAPI, PostgreSQL, apprentissage automatique.", "labels": {"symfony": 0, "frontend": 0, "devops": 0, "data": 1}},
+    {"id": "c11", "text": "Comptable : clôtures mensuelles, fiscalité, Excel avancé, SAP.", "labels": {"symfony": 0, "frontend": 0, "devops": 0, "data": 0}},
+    {"id": "c12", "text": "Développeur full stack Symfony et Vue.js, PHP, TypeScript, PostgreSQL, Docker, tests PHPUnit et Jest.", "labels": {"symfony": 1, "frontend": 1, "devops": 0, "data": 0}}
+  ]
+}

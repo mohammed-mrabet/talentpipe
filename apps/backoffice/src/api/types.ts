@@ -44,6 +44,18 @@ export interface ApplicationSummary {
   candidate: { id: string; fullName: string; email?: string; phone?: string | null };
   hasCv: boolean;
   allowedTransitions: Transition[];
+  match: Match | null;
+}
+
+/** Relevance computed by the matching service: an aid for the recruiter, never a decision. */
+export interface Match {
+  score: number;
+  matchedAt: string;
+  matchedSkills: string[];
+  missingSkills: string[];
+  extraSkills: string[];
+  summary: string;
+  modelVersion: string;
 }
 
 export interface ApplicationDetail extends ApplicationSummary {

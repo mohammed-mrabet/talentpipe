@@ -1,5 +1,6 @@
 import { Controller, DynamicModule, Get, Module } from '@nestjs/common';
 import { AmqpConsumer } from './amqp.consumer';
+import { MetricsServer } from './metrics';
 import { NOTIFICATIONS_CONFIG, NotificationsConfig } from './config';
 import { Mailer, MAILER, SmtpMailer } from './mail';
 import { EventProcessor, LIVE_PUBLISHER } from './processor';
@@ -36,6 +37,7 @@ export class AppModule {
         { provide: LIVE_PUBLISHER, useExisting: RealtimeGateway },
         EventProcessor,
         AmqpConsumer,
+        MetricsServer,
       ],
     };
   }

@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: outbox-relay
+  labels: { app: outbox-relay, app.kubernetes.io/part-of: talentpipe, app.kubernetes.io/component: worker }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: outbox-relay } }
+  template:
+    metadata:
+      labels: { app: outbox-relay, app.kubernetes.io/part-of: talentpipe }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 82
+        runAsGroup: 82
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: outbox-relay
+          image: talentpipe-core-api:latest
+          imagePullPolicy: IfNotPresent
+          command: ["php", "bin/console", "app:outbox:relay"]
+          env:
+            # Only the secrets this service needs (least privilege); declared first so $(VAR) can use them.
+            - name: CORE_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: talentpipe-secrets, key: CORE_DB_PASSWORD } }
+            - name: CORE_APP_SECRET
+              valueFrom: { secretKeyRef: { name: talentpipe-secrets, key: CORE_APP_SECRET } }
+            - name: RABBITMQ_USER
+              valueFrom: { secretKeyRef: { name: talentpipe-secrets, key: RABBITMQ_USER } }
+            - name: RABBITMQ_PASSWORD
+              valueFrom: { secretKeyRef: { name: talentpipe-secrets, key: RABBITMQ_PASSWORD } }
+            - { name: APP_ENV, value: "prod" }
+            - { name: JWKS_URL, value: "http://gateway:3000/.well-known/jwks.json" }
+            - { name: CV_STORAGE_DIR, value: "/app/var/storage/cv" }
+            - name: DATABASE_URL
+              value: postgresql://core:$(CORE_DB_PASSWORD)@postgres:5432/core?serverVersion=16&charset=utf8
+            - name: AMQP_URL
+              value: amqp://$(RABBITMQ_USER):$(RABBITMQ_PASSWORD)@rabbitmq:5672/%2f
+            - name: APP_SECRET
+              value: $(CORE_APP_SECRET)
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 50m, memory: 96Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}

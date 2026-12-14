@@ -21,7 +21,7 @@ pipeline {
     stage('Secrets scan') {
       // Fails the build if a key, password or token was committed.
       steps {
-        sh 'docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 detect --source /repo --no-banner --redact'
+        sh 'docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 detect --source /repo --config /repo/.gitleaks.toml --no-banner --redact'
       }
     }
 
@@ -65,6 +65,18 @@ pipeline {
           }
           post { always { junit allowEmptyResults: true, testResults: 'services/core-api/phpunit.xml' } }
         }
+        stage('Matching (Python)') {
+          agent { docker { image 'python:3.13-slim'; reuseNode true } }
+          steps {
+            dir('services/matching') {
+              sh 'pip install --no-cache-dir -r requirements-dev.txt pip-audit'
+              sh 'python -m pytest -q --junitxml=pytest.xml'
+              sh 'python -m matching.benchmark'
+              sh 'pip-audit -r requirements.txt'
+            }
+          }
+          post { always { junit allowEmptyResults: true, testResults: 'services/matching/pytest.xml' } }
+        }
         stage('Back-office (Vue.js)') {
           agent { docker { image "${NODE_IMAGE}"; reuseNode true } }
           steps {
@@ -84,6 +96,19 @@ pipeline {
               sh 'NEXT_TELEMETRY_DISABLED=1 npm run build'
             }
           }
+        }
+      }
+    }
+
+    stage('SonarQube') {
+      // Runs when a SonarQube server is configured (see jenkins/README.md); skipped otherwise.
+      when { expression { env.SONAR_HOST_URL?.trim() } }
+      steps {
+        withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
+          sh '''
+            docker run --rm --network host -v "$PWD:/usr/src" -e SONAR_HOST_URL="$SONAR_HOST_URL" -e SONAR_TOKEN="$SONAR_TOKEN" \
+              sonarsource/sonar-scanner-cli:11 -Dsonar.qualitygate.wait=true
+          '''
         }
       }
     }
@@ -114,17 +139,26 @@ pipeline {
         sh '''
           docker run --rm --network talentpipe_edge -v "$PWD/e2e:/e2e" -w /e2e \
             -e GATEWAY_URL=http://gateway:3000 -e NOTIFICATIONS_URL=http://notifications:3002 \
-            -e CORE_API_URL=http://core-api:8000 -e EXPECT_CORE_UNREACHABLE=1 \
+            -e CORE_API_URL=http://core-api:8000 -e EXPECT_CORE_UNREACHABLE=1 -e EXPECT_MATCHING=1 \
             -e MAILPIT_URL=http://mailpit:8025 \
             -e ADMIN_EMAIL="$(grep ^SEED_ADMIN_EMAIL .env | cut -d= -f2)" \
             -e ADMIN_PASSWORD="$(grep ^SEED_ADMIN_PASSWORD .env | cut -d= -f2)" \
             ${NODE_IMAGE} sh -c 'npm ci && node smoke.mjs'
         '''
+        // Real browser on the running stack (official Playwright image, Chromium included).
+        sh '''
+          docker run --rm --network host -v "$PWD/e2e:/e2e" -w /e2e \
+            -e BACKOFFICE_URL=http://localhost:8080 -e CAREERS_URL=http://localhost:3001 \
+            -e ADMIN_EMAIL="$(grep ^SEED_ADMIN_EMAIL .env | cut -d= -f2)" \
+            -e ADMIN_PASSWORD="$(grep ^SEED_ADMIN_PASSWORD .env | cut -d= -f2)" \
+            mcr.microsoft.com/playwright:v1.63.0-noble sh -c 'npm ci && npx playwright test'
+        '''
       }
       post {
         always {
           sh 'docker compose logs --no-color > compose.log || true'
-          archiveArtifacts artifacts: 'compose.log', allowEmptyArchive: true
+          archiveArtifacts artifacts: 'compose.log, e2e/playwright-report/**', allowEmptyArchive: true
+          junit allowEmptyResults: true, testResults: 'e2e/playwright-junit.xml'
           sh 'docker compose down -v --remove-orphans || true'
           sh 'rm -f .env'
         }
@@ -137,7 +171,7 @@ pipeline {
         withCredentials([usernamePassword(credentialsId: 'docker-registry', usernameVariable: 'REG_USER', passwordVariable: 'REG_PASS')]) {
           sh 'echo "$REG_PASS" | docker login "$REGISTRY" -u "$REG_USER" --password-stdin'
           sh '''
-            for svc in gateway notifications core-api backoffice careers; do
+            for svc in gateway notifications core-api matching backoffice careers; do
               docker tag "talentpipe-$svc" "$REGISTRY/talentpipe/$svc:$IMAGE_TAG"
               docker push "$REGISTRY/talentpipe/$svc:$IMAGE_TAG"
             done

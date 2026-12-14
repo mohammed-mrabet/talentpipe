@@ -23,7 +23,7 @@ class ApplicationRepository extends ServiceEntityRepository
     /**
      * @return array{items: list<Application>, total: int}
      */
-    public function searchForStaff(StaffUser $user, ?string $jobId, ?string $stage, int $page, int $size): array
+    public function searchForStaff(StaffUser $user, ?string $jobId, ?string $stage, int $page, int $size, string $sort = 'recent'): array
     {
         $qb = $this->createQueryBuilder('a')
             ->join('a.job', 'j')->addSelect('j')
@@ -37,7 +37,14 @@ class ApplicationRepository extends ServiceEntityRepository
         }
         $total = (int) (clone $qb)->select('COUNT(a.id)')->getQuery()->getSingleScalarResult();
         /** @var list<Application> $items */
-        $items = $qb->orderBy('a.submittedAt', 'DESC')
+        if ('match' === $sort) {
+            // Best matches first; not-yet-scored applications last.
+            $qb->addSelect('CASE WHEN a.matchScore IS NULL THEN 1 ELSE 0 END AS HIDDEN unscored')
+                ->orderBy('unscored', 'ASC')->addOrderBy('a.matchScore', 'DESC')->addOrderBy('a.submittedAt', 'DESC');
+        } else {
+            $qb->orderBy('a.submittedAt', 'DESC');
+        }
+        $items = $qb
             ->setFirstResult(($page - 1) * $size)->setMaxResults($size)
             ->getQuery()->getResult();
 
@@ -84,6 +91,28 @@ class ApplicationRepository extends ServiceEntityRepository
         $r = $qb->getQuery()->getResult();
 
         return $r;
+    }
+
+    /**
+     * Stores the matching result with a direct UPDATE, on purpose: going through
+     * the entity would bump its optimistic-lock version, and a recruiter who has
+     * the card open would get a false "modified by someone else" conflict.
+     *
+     * @param array<string, mixed> $details
+     */
+    public function saveMatch(Application $application, int $score, array $details, \DateTimeImmutable $now): void
+    {
+        if ($score < 0 || $score > 100) {
+            throw new \InvalidArgumentException('Match score must be between 0 and 100.');
+        }
+        $this->getEntityManager()->createQuery(
+            'UPDATE App\Entity\Application a SET a.matchScore = :score, a.matchDetails = :details, a.matchedAt = :now WHERE a.id = :id'
+        )
+            ->setParameter('score', $score)
+            ->setParameter('details', json_encode($details, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE))
+            ->setParameter('now', $now, 'datetime_immutable')
+            ->setParameter('id', $application->getId(), 'uuid')
+            ->execute();
     }
 
     /** @return list<Application> */

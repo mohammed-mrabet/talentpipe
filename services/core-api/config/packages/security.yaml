@@ -13,7 +13,7 @@ security:
             pattern: ^/api/public/
             security: false
         health:
-            pattern: ^/health$
+            pattern: ^/(health|metrics)$
             security: false
         api:
             pattern: ^/api/
@@ -24,4 +24,6 @@ security:
             entry_point: App\Security\JwtAuthenticator
 
     access_control:
+        # Service-to-service endpoints: machine accounts only (the gateway never relays them).
+        - { path: ^/api/internal/, roles: ROLE_SERVICE_MATCHING }
         - { path: ^/api/, roles: [ROLE_ADMIN, ROLE_RECRUITER, ROLE_HIRING_MANAGER] }

@@ -34,6 +34,17 @@ class Application
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $closedAt = null;
 
+    /** CV / offer relevance (0-100) computed by the matching service: an aid, never a decision. */
+    #[ORM\Column(type: Types::SMALLINT, nullable: true)]
+    private ?int $matchScore = null;
+
+    /** @var array<string, mixed>|null explanation: matched / missing skills, summary, model version */
+    #[ORM\Column(type: Types::JSON, nullable: true)]
+    private ?array $matchDetails = null;
+
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $matchedAt = null;
+
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $updatedAt;
 
@@ -106,10 +117,16 @@ class Application
         $this->updatedAt = $now;
     }
 
+    public function getMatchScore(): ?int { return $this->matchScore; }
+    /** @return array<string, mixed>|null */
+    public function getMatchDetails(): ?array { return $this->matchDetails; }
+    public function getMatchedAt(): ?\DateTimeImmutable { return $this->matchedAt; }
+
     /** GDPR erasure: personal free text and the CV go away, the statistics stay. */
     public function erasePersonalData(\DateTimeImmutable $now): void
     {
         $this->coverLetter = null;
+        $this->matchDetails = null;
         $this->cv = new StoredFile();
         $this->updatedAt = $now;
     }

@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notifications
+  labels: { app: notifications, app.kubernetes.io/part-of: talentpipe, app.kubernetes.io/component: notifications }
+spec:
+  # Single replica: WebSocket rooms live in memory (scaling out needs the Socket.IO Redis adapter).
+  replicas: 1
+  selector: { matchLabels: { app: notifications } }
+  template:
+    metadata:
+      labels: { app: notifications, app.kubernetes.io/part-of: talentpipe }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: notifications
+          image: talentpipe-notifications:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 3002 }
+            - { name: metrics, containerPort: 9464 }
+          env:
+            # Only the secrets this service needs (least privilege); declared first so $(VAR) can use them.
+            - name: RABBITMQ_USER
+              valueFrom: { secretKeyRef: { name: talentpipe-secrets, key: RABBITMQ_USER } }
+            - name: RABBITMQ_PASSWORD
+              valueFrom: { secretKeyRef: { name: talentpipe-secrets, key: RABBITMQ_PASSWORD } }
+            - { name: NODE_ENV, value: "production" }
+            - { name: SMTP_URL, value: "smtp://mailpit:1025" }
+            - { name: JWKS_URL, value: "http://gateway:3000/.well-known/jwks.json" }
+            - { name: CORS_ORIGINS, value: "http://localhost:8080" }
+            - name: AMQP_URL
+              value: amqp://$(RABBITMQ_USER):$(RABBITMQ_PASSWORD)@rabbitmq:5672
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          readinessProbe:
+            httpGet: { path: /health, port: 3002 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 3002 }
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notifications
+  labels: { app: notifications }
+spec:
+  selector: { app: notifications }
+  ports:
+    - { name: http, port: 3002, targetPort: http }
+    - { name: metrics, port: 9464, targetPort: metrics }

@@ -4,6 +4,7 @@ import { api, ApiError } from '../api/client';
 import type { ApplicationDetail, HistoryEntry, Interview, Transition } from '../api/types';
 import { STAGE_LABEL, TRANSITION_LABEL } from '../domain/pipeline';
 import { useSession } from '../stores/session';
+import MatchBadge from './MatchBadge.vue';
 import StageBadge from './StageBadge.vue';
 
 const props = defineProps<{ id: string }>();
@@ -99,6 +100,24 @@ onMounted(load);
         </div>
 
         <section class="box">
+          <div class="row">
+            <h3>Pertinence du CV</h3>
+            <span class="spacer" />
+            <MatchBadge :match="app.match" />
+          </div>
+          <template v-if="app.match">
+            <p class="small">{{ app.match.summary }}</p>
+            <div class="skills">
+              <span v-for="s in app.match.matchedSkills" :key="s" class="skill ok">✓ {{ s }}</span>
+              <span v-for="s in app.match.missingSkills" :key="s" class="skill ko">✗ {{ s }}</span>
+            </div>
+            <p v-if="app.match.extraSkills.length" class="small muted">Autres compétences : {{ app.match.extraSkills.join(', ') }}</p>
+          </template>
+          <p v-else class="small muted">Analyse en cours, ou CV non lisible automatiquement (document scanné).</p>
+          <p class="small muted disclaimer">Aide à la lecture calculée à partir des compétences de l'offre. Elle ne remplace pas l'avis du recruteur et ne déclenche aucune décision automatique (RGPD, art. 22).</p>
+        </section>
+
+        <section class="box">
           <h3>Contact</h3>
           <p><a :href="`mailto:${app.candidate.email}`">{{ app.candidate.email }}</a><br />{{ app.candidate.phone ?? '' }}</p>
           <button v-if="app.cv" class="btn sm" @click="downloadCv">Télécharger le CV ({{ Math.round(app.cv.size / 1024) }} Ko)</button>
@@ -172,6 +191,11 @@ header { padding: 18px 20px; border-bottom: 1px solid var(--line); }
 .box { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
 .box p { margin: 0; }
 .letter { white-space: pre-wrap; color: var(--ink-2); }
+.skills { display: flex; flex-wrap: wrap; gap: 6px; }
+.skill { font-size: 12px; padding: 2px 8px; border-radius: 6px; font-weight: 550; }
+.skill.ok { background: #e2f3ea; color: #0b6b45; }
+.skill.ko { background: #f6efe6; color: #8a5a00; }
+.disclaimer { border-top: 1px dashed var(--line); padding-top: 6px; }
 .star { border: none; background: none; font-size: 16px; color: var(--line-strong); cursor: pointer; padding: 0 1px; }
 .star.on { color: var(--s-offer); }
 .wrap { flex-wrap: wrap; }
