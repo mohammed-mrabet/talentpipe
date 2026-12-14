@@ -55,7 +55,7 @@ pipeline {
           agent { docker { image "${PHP_IMAGE}"; reuseNode true } }
           steps {
             dir('services/core-api') {
-              sh 'composer install --no-interaction --prefer-dist'
+              sh 'composer install --no-interaction --prefer-dist --ignore-platform-req=ext-sockets'
               sh 'composer audit'
               sh 'composer install -d tools/phpstan --no-interaction'
               sh 'php bin/console cache:warmup --env=dev'
