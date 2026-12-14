@@ -1,0 +1,11 @@
+.form { display: flex; flex-direction: column; gap: 14px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 14px; font-weight: 600; }
+.file { font: inherit; font-size: 14px; }
+.error { color: var(--danger); font-size: 13.5px; }
+.consent { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; color: var(--ink-2); }
+.consent input { margin-top: 3px; }
+.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.alert { margin: 0; padding: 10px 12px; border-radius: 10px; background: #fbeceb; color: var(--danger); font-size: 14px; }
+.done { background: var(--accent-soft); border-radius: 12px; padding: 16px; }
+.done p { margin: 6px 0 0; color: var(--ink-2); }

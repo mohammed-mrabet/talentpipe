@@ -1,4 +1,4 @@
-.env
+/.env
 !.env.example
 node_modules/
 dist/
@@ -9,3 +9,4 @@ junit.xml
 phpunit.xml
 compose.log
 .DS_Store
+*.tsbuildinfo
