@@ -75,8 +75,11 @@ class JobOffer
         return '' === $slug ? 'offre' : substr($slug, 0, 120);
     }
 
-    /**
-     * @param array{title?: string, department?: string, location?: string, contractType?: ContractType, workMode?: WorkMode, description?: string, requirements?: string, hiringManagerId?: ?string} $changes
+        /**
+     * Applies a partial update. Keys are checked at runtime against EDITABLE,
+     * so a field like "status" or "id" can never be changed through this method.
+     *
+     * @param array<string, mixed> $changes
      */
     public function update(array $changes, \DateTimeImmutable $now): void
     {
