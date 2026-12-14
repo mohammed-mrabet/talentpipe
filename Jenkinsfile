@@ -109,7 +109,7 @@ pipeline {
     stage('End-to-end') {
       // The real stack: Postgres, RabbitMQ, all services, then a full recruiting scenario.
       steps {
-        sh './scripts/generate-secrets.sh'
+        sh 'bash ./scripts/generate-secrets.sh'
         sh 'docker compose up -d --wait'
         sh '''
           docker run --rm --network talentpipe_edge -v "$PWD/e2e:/e2e" -w /e2e \

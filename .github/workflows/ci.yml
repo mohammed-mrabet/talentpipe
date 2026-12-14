@@ -81,7 +81,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: ./scripts/generate-secrets.sh
+      - run: bash ./scripts/generate-secrets.sh
       - run: docker compose up -d --build --wait --wait-timeout 300
       - name: Recruiting scenario on the running stack
         run: |
@@ -92,4 +92,4 @@ jobs:
             -e ADMIN_PASSWORD="$(grep ^SEED_ADMIN_PASSWORD .env | cut -d= -f2)" \
             node:22-alpine sh -c 'npm ci && node smoke.mjs'
       - if: failure()
-        run: docker compose logs --no-color
+        run: docker compose logs --no-color || true
