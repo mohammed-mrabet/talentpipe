@@ -131,7 +131,11 @@ if (EXPECT_CORE_UNREACHABLE) {
 } else {
   check((await call('GET', '/api/jobs', { base: CORE })).status === 401, 'core API refuses calls without a token, even from inside the network');
 }
-check((await call('GET', '/api/jobs', { token: `${recruiter.token}x` })).status === 401, 'tampered token refused by the gateway');
+// Real tampering: the recruiter promotes themself to ADMIN in the payload and keeps the original signature.
+const [header, payload, signature] = recruiter.token.split('.');
+const claims = JSON.parse(Buffer.from(payload, 'base64url').toString());
+const forged = [header, Buffer.from(JSON.stringify({ ...claims, roles: ['ADMIN'] })).toString('base64url'), signature].join('.');
+check((await call('GET', '/auth/users', { token: forged })).status === 401, 'token with forged roles refused by the gateway');
 
 socket.close();
 console.log(`\nAll ${step} checks passed.`);
