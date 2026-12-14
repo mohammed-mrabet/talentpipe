@@ -138,6 +138,7 @@ pipeline {
         sh 'docker compose up -d --wait'
         sh '''
           docker run --rm --network talentpipe_edge -v "$PWD/e2e:/e2e" -w /e2e \
+            --user "$(id -u):$(id -g)" -e HOME=/tmp \
             -e GATEWAY_URL=http://gateway:3000 -e NOTIFICATIONS_URL=http://notifications:3002 \
             -e CORE_API_URL=http://core-api:8000 -e EXPECT_CORE_UNREACHABLE=1 -e EXPECT_MATCHING=1 \
             -e MAILPIT_URL=http://mailpit:8025 \
@@ -148,6 +149,7 @@ pipeline {
         // Real browser on the running stack (official Playwright image, Chromium included).
         sh '''
           docker run --rm --network host -v "$PWD/e2e:/e2e" -w /e2e \
+            --user "$(id -u):$(id -g)" -e HOME=/tmp \
             -e BACKOFFICE_URL=http://localhost:8080 -e CAREERS_URL=http://localhost:3001 \
             -e ADMIN_EMAIL="$(grep ^SEED_ADMIN_EMAIL .env | cut -d= -f2)" \
             -e ADMIN_PASSWORD="$(grep ^SEED_ADMIN_PASSWORD .env | cut -d= -f2)" \
