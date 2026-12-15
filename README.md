@@ -85,7 +85,7 @@ Pour Kubernetes, voir [docs/KUBERNETES.md](docs/KUBERNETES.md).
 | Partie | Commande | Contenu |
 |---|---|---|
 | Cœur Symfony | `cd services/core-api && php bin/phpunit` | 82 tests, exécutés sur SQLite **et** PostgreSQL 16 |
-| Passerelle | `cd services/gateway && npm test` | 38 tests (auth, comptes de service, relais, en-têtes, métriques) |
+| Passerelle | `cd services/gateway && npm test` | 39 tests (auth, comptes de service, relais, en-têtes, métriques) |
 | Notifications | `cd services/notifications && npm test` | 30 tests (contrat des événements, réessais, WebSocket réel) |
 | Tri des CV | `cd services/matching && pytest` | 23 tests + évaluation de la qualité du tri (`python -m matching.benchmark`) |
 | Back-office | `cd apps/backoffice && npm test` | 10 tests (client d'API, pipeline, calendrier) |

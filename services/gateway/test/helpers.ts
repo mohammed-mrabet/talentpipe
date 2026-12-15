@@ -1,3 +1,4 @@
+import * as zlib from 'node:zlib';
 import { INestApplication } from '@nestjs/common';
 import { createServer, IncomingMessage, Server } from 'node:http';
 import { AddressInfo } from 'node:net';
@@ -30,7 +31,18 @@ export async function startUpstream(): Promise<{ url: string; server: Server; re
       res.setHeader('set-cookie', 'upstream=leak');
       res.setHeader('server', 'secret-upstream/1.0');
       res.statusCode = req.url?.includes('/missing') ? 404 : 200;
-      res.end(JSON.stringify({ ok: true, path: req.url }));
+      const payload = Buffer.from(JSON.stringify({ ok: true, path: req.url }));
+      // Compress like FrankenPHP/Caddy does (zstd first, then gzip) when the caller allows it.
+      const accepted = String(req.headers['accept-encoding'] ?? '');
+      if (accepted.includes('zstd')) {
+        res.setHeader('content-encoding', 'zstd');
+        res.end(zlib.zstdCompressSync(payload));
+      } else if (accepted.includes('gzip')) {
+        res.setHeader('content-encoding', 'gzip');
+        res.end(zlib.gzipSync(payload));
+      } else {
+        res.end(payload);
+      }
     });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));

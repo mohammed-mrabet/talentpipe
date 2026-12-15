@@ -4,11 +4,16 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { GATEWAY_CONFIG, GatewayConfig } from '../config';
 
-/** Hop-by-hop headers (RFC 9110 §7.6.1) and headers the gateway owns. */
+/**
+ * Hop-by-hop headers (RFC 9110 §7.6.1) and headers the gateway owns.
+ * `accept-encoding` is negotiated by the gateway itself: Node's fetch decodes the
+ * response but does not decode every encoding a browser accepts (Chrome sends zstd,
+ * FrankenPHP compresses with it), and the decoded body is what the client receives.
+ */
 const STRIPPED_REQUEST_HEADERS = new Set([
   'connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer',
   'transfer-encoding', 'upgrade', 'host', 'cookie', 'x-forwarded-for', 'x-forwarded-host',
-  'x-forwarded-proto', 'x-real-ip', 'x-request-id', 'content-length',
+  'x-forwarded-proto', 'x-real-ip', 'x-request-id', 'content-length', 'accept-encoding',
 ]);
 const FORWARDED_RESPONSE_HEADERS = new Set([
   'content-type', 'content-disposition', 'cache-control', 'etag', 'last-modified', 'location',

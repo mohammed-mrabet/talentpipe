@@ -42,6 +42,23 @@ describe('Gateway routing and hardening (e2e)', () => {
     expect(res.headers['x-request-id']).toBe('client-req-12345');
   });
 
+  it('returns plain JSON even when the browser accepts zstd (Chrome) and the core API compresses', async () => {
+    const res = await http()
+      .get('/api/public/jobs')
+      .set('Accept-Encoding', 'gzip, deflate, br, zstd')
+      .buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on('data', (c: Buffer) => chunks.push(c));
+        r.on('end', () => cb(null, Buffer.concat(chunks)));
+      })
+      .expect(200);
+    expect(res.headers['content-encoding']).toBeUndefined();
+    expect(JSON.parse((res.body as Buffer).toString('utf8'))).toEqual({ ok: true, path: '/api/public/jobs' });
+    // The browser's encodings are not passed on: the gateway negotiates its own with the core API.
+    expect(upstream.received.at(-1)!.headers['accept-encoding']).not.toContain('zstd');
+  });
+
   it('replaces unsafe client request ids', async () => {
     const res = await http().get('/api/public/jobs').set('X-Request-Id', 'bad id; DROP TABLE').expect(200);
     expect(res.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
