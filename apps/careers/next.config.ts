@@ -1,7 +1,5 @@
 import type { NextConfig } from 'next';
 
-const GATEWAY = process.env.GATEWAY_INTERNAL_URL ?? 'http://localhost:3000';
-
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'DENY' },
@@ -13,10 +11,8 @@ const securityHeaders = [
 const config: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
-  // The candidate's browser posts to the same origin; Next.js forwards to the gateway.
-  async rewrites() {
-    return [{ source: '/api/public/:path*', destination: `${GATEWAY}/api/public/:path*` }];
-  },
+  // The candidate's browser posts to the same origin; src/app/api/public/[...path]/route.ts
+  // forwards to the gateway (read at runtime, unlike rewrites, which a standalone build freezes).
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

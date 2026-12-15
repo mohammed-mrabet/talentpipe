@@ -30,6 +30,6 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // Pages only: not the API rewrite, static files or images.
+  // Pages only: not the API proxy route, static files or images.
   matcher: [{ source: '/((?!api|_next/static|_next/image|favicon.ico).*)' }],
 };

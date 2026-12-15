@@ -136,6 +136,7 @@ pipeline {
       steps {
         sh 'bash ./scripts/generate-secrets.sh'
         sh 'docker compose up -d --wait'
+        sh 'docker compose exec -T core-api php bin/console app:demo:seed'
         sh '''
           docker run --rm --network talentpipe_edge -v "$PWD/e2e:/e2e" -w /e2e \
             --user "$(id -u):$(id -g)" -e HOME=/tmp \

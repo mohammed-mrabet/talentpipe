@@ -85,6 +85,7 @@ services:
     <<: *restart
     environment: &core-env
       APP_ENV: prod
+      TALENTPIPE_DEMO: "1"   # allows app:demo:seed on this demo stack (never set in production)
       APP_SECRET: ${CORE_APP_SECRET:?}
       DATABASE_URL: postgresql://core:${CORE_DB_PASSWORD}@postgres:5432/core?serverVersion=16&charset=utf8
       JWKS_URL: http://gateway:3000/.well-known/jwks.json

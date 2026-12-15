@@ -96,6 +96,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: bash ./scripts/generate-secrets.sh
       - run: docker compose up -d --build --wait --wait-timeout 300
+      - name: Demo data (fictitious) for the browser tests
+        run: docker compose exec -T core-api php bin/console app:demo:seed
       - name: Recruiting scenario on the running stack
         run: |
           # Run as the runner user so node_modules stays writable for the Playwright step.

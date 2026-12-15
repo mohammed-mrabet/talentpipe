@@ -39,8 +39,10 @@ final class DemoSeedCommand
 
     public function __invoke(SymfonyStyle $io, #[Option('Hiring manager user id')] string $manager = 'demo-manager'): int
     {
-        if ('prod' === ($_SERVER['APP_ENV'] ?? 'dev')) {
-            $io->error('Demo data is not allowed in production.');
+        // A real production deployment never sets TALENTPIPE_DEMO; the Docker Compose demo stack does.
+        $demoStack = '1' === (string) ($_SERVER['TALENTPIPE_DEMO'] ?? getenv('TALENTPIPE_DEMO'));
+        if ('prod' === ($_SERVER['APP_ENV'] ?? 'dev') && !$demoStack) {
+            $io->error('Demo data is not allowed in production (set TALENTPIPE_DEMO=1 on a demo stack).');
 
             return Command::FAILURE;
         }
